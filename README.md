@@ -6,7 +6,7 @@ A mean–variance portfolio is optimal when expected returns and covariances are
 
 ## Summary
 
-**The sample mean–variance portfolio needs about 43 years of data to beat 1/N. Shrinking the means toward their common average cuts this to about 14 years.** Covariance shrinkage barely helps, and forecasting returns, including with flexible machine-learning models, makes it worse. The error that makes optimization lose to 1/N lies in the means, not the covariance. On real data, no method significantly beats 1/N.
+**The sample mean–variance portfolio needs about 42 years of monthly data to beat 1/N. Shrinking the means toward their common average cuts this to about 14 years.** Covariance shrinkage barely helps, and forecasting returns, including with flexible machine-learning models, makes it worse. The error that makes optimization lose to 1/N lies in the means, not the covariance. On real data, no method significantly beats 1/N.
 
 ## Motivation
 
@@ -14,11 +14,13 @@ Mean–variance theory (Markowitz, 1952) holds weights proportional to $\Sigma^{
 
 ![Estimation error](figures/estimation_error.png)
 
-The ten industries' mean returns lie between 0.54% and 0.91% per month, but monthly volatility is 4.6% to 8.3%. With 5 years of data each mean's 95% interval is about ±1.5%, much wider than the differences between industries, and even 20 years cannot tell them apart.
+The ten industries' mean excess returns lie between 0.53% and 0.91% per month, while their monthly volatility is 4.6% to 8.3%. With 5 years of data, each mean's 95% interval is wider than the spread between the industries, and even 20 years of data cannot tell them apart.
 
 ## Data
 
-Monthly value-weighted returns of 10 US industry portfolios and the one-month Treasury bill rate from [Kenneth French's Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html), July 1926 to September 2026 (1,203 months). The notebook downloads both files directly.
+Monthly value-weighted returns of 10 US industry portfolios and the one-month Treasury bill rate from [Kenneth French's Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html), July 1926 to October 2026 (1,204 months). The notebook downloads both files directly, so no data are stored in this repository.
+
+![Growth of $1 by industry](figures/industry_growth.png)
 
 | Component | Definition |
 |---|---|
@@ -26,6 +28,8 @@ Monthly value-weighted returns of 10 US industry portfolios and the one-month Tr
 | Simulated truth | Full-sample mean and covariance of the real returns |
 | Simulated histories | 1,000 per length, 18 lengths from 60 to 3,840 months |
 | Backtest windows | Rolling 60, 120 and 240 months |
+
+French rebuilds the portfolios from the latest CRSP data every month, so a later download can shift the numbers slightly. The results below use the October 2026 release.
 
 ## Methodology
 
@@ -43,26 +47,28 @@ Every optimized method estimates $\hat\mu$ and $\hat\Sigma$ from a history of re
 
 Every tuned quantity is chosen by time-ordered cross-validation inside the history, so no method sees the future.
 
-- **Monte Carlo simulation.** Histories are drawn from a normal distribution with known parameters. Each method is fit on a history and scored with the true parameters, which gives its exact Sharpe ratio. The **crossover** is the history length at which a method's average Sharpe ratio first exceeds that of 1/N.
-- **Rolling backtest.** Each month, every method is fit on the previous 60, 120 or 240 real months and held for the next month, with weights scaled to one unit of predicted volatility.
+- **Monte Carlo simulation.** Histories are drawn from a normal distribution with known parameters. Each method is fit on a history and scored with the true parameters, which gives its exact Sharpe ratio. The **crossover** is the history length at which a method's average Sharpe ratio first exceeds that of 1/N. Intervals come from 5,000 bootstrap resamples of the simulated histories.
+- **Rolling backtest.** Each month, every method is fit on the previous 60, 120 or 240 real months and held for the next month, with weights scaled to one unit of predicted volatility. Intervals come from a 12-month circular block bootstrap.
 
 ## Results
 
 ### Months of History Needed to Beat 1/N
 
-| Method | Crossover (months) | 95% interval | Change vs. sample |
+| Method | Crossover (months) | 95% interval | Change vs. sample (95% interval) |
 |---|---|---|---|
-| Sample (baseline) | 519 | (503, 539) | — |
-| Ridge forecast | 559 | (535, 578) | +38 |
-| Random forest | 1,517 | (1,394, 1,657) | +998 |
-| Neural network (MLP) | 592 | (565, 632) | +73 |
-| Ledoit–Wolf | 503 | (481, 518) | −16 |
-| **Mean shrinkage** | **164** | **(153, 178)** | **−355** |
-| Mean shrinkage + LW | 158 | (145, 172) | −361 |
+| Sample (baseline) | 508 | (491, 524) | — |
+| Ridge forecast | 546 | (525, 564) | +37 (+21, +58) |
+| Random forest | 1,447 | (1,329, 1,567) | +939 (+825, +1,067) |
+| Neural network (MLP) | 576 | (539, 613) | +67 (+39, +109) |
+| Ledoit–Wolf | 492 | (473, 507) | −16 (−27, −11) |
+| **Mean shrinkage** | **166** | **(155, 182)** | **−342 (−362, −320)** |
+| Mean shrinkage + LW | 160 | (148, 175) | −348 (−368, −326) |
+
+Every change relative to the sample portfolio is statistically significant (paired bootstrap).
 
 ![Gap vs. history length](figures/gap_vs_length.png)
 
-Every method starts well below 1/N and approaches the gain of 0.038 that known parameters would give, but at very different speeds. With 5 years of data the sample portfolio trails 1/N by 0.076, twice what perfect knowledge could gain. Mean shrinkage closes most of that gap, while Ledoit–Wolf, which only improves the covariance, barely moves the curve. The simulated moments of the sample portfolio match the closed-form formulas of Kan and Zhou (2007) at every length.
+With known parameters the mean–variance portfolio earns a monthly Sharpe ratio of 0.181 against 0.143 for 1/N, so optimization can gain at most 0.038. Every method starts well below 1/N and approaches that bound, but at very different speeds. With 5 years of data the sample portfolio trails 1/N by 0.076, twice what perfect knowledge could gain. Mean shrinkage closes most of that gap, while Ledoit–Wolf, which only improves the covariance, barely moves the curve. The simulated moments of the sample portfolio match the closed-form formulas of Kan and Zhou (2007) at every length (largest deviation 2.0 standard errors).
 
 ![Forecasters vs. history length](figures/forecasters_gap_vs_length.png)
 
@@ -72,27 +78,59 @@ All three forecasters need more data than the sample portfolio, and the more fle
 
 | Simulated truth | Sample | Mean shrinkage |
 |---|---|---|
-| Full sample, main seed | 519 | 164 |
-| Full sample, two new seeds | 504 and 522 | 163 and 171 |
-| First half, 1926–1976 | 315 | 206 |
-| Second half, 1976–2026 | 380 | 110 |
-| 20 resampled truths, median (5th, 95th percentile) | 285 (139, 1,020) | 162 (99, 651) |
+| Full sample, main seed | 508 | 166 |
+| Full sample, two new seeds | 489 and 513 | 167 and 172 |
+| First half, 1926–1976 | 312 | 207 |
+| Second half, 1976–2026 | 368 | 110 |
+| 20 resampled truths, median (5th, 95th percentile) | 248 (120, 678) | 171 (92, 686) |
 
 ![Sensitivity](figures/sensitivity.png)
 
-The level of each crossover depends on the assumed truth: truths with more signal $\theta^2 = \mu^\top\Sigma^{-1}\mu$ need less data. The ranking does not change. Mean shrinkage needs significantly less data than the sample portfolio in every setting with 1,000 histories, and less in 19 of the 20 resampled truths.
+New seeds move the crossovers by at most about 20 months. The level of each crossover depends strongly on the assumed truth: truths with more signal $\theta^2 = \mu^\top\Sigma^{-1}\mu$ need less data. The ranking does not change. Mean shrinkage needs significantly less data than the sample portfolio in every setting with 1,000 histories, and less in 18 of the 20 resampled truths.
 
 ### Real Data
 
+Sharpe ratio gap to 1/N in the rolling backtest (monthly, 95% block-bootstrap intervals; * marks an interval that excludes zero):
+
+| Method | W = 60 | W = 120 | W = 240 |
+|---|---|---|---|
+| 1/N Sharpe ratio | 0.148 | 0.167 | 0.169 |
+| Sample (baseline) | −0.088 (−0.171, −0.007)* | −0.071 (−0.144, −0.001)* | −0.043 (−0.100, +0.012) |
+| Ridge forecast | −0.063 (−0.140, +0.012) | −0.061 (−0.139, +0.015) | −0.012 (−0.076, +0.051) |
+| Random forest | −0.088 (−0.168, −0.008)* | −0.075 (−0.146, −0.004)* | −0.041 (−0.099, +0.019) |
+| Neural network (MLP) | −0.085 (−0.168, −0.005)* | −0.079 (−0.152, −0.010)* | −0.031 (−0.090, +0.028) |
+| Ledoit–Wolf | −0.061 (−0.139, +0.014) | −0.052 (−0.121, +0.014) | −0.041 (−0.095, +0.011) |
+| Mean shrinkage | −0.024 (−0.103, +0.051) | −0.036 (−0.102, +0.026) | −0.006 (−0.058, +0.042) |
+| **Mean shrinkage + LW** | **−0.010 (−0.082, +0.060)** | **−0.022 (−0.084, +0.037)** | **−0.004 (−0.051, +0.042)** |
+
 ![Backtest](figures/backtest.png)
 
-On real data no method significantly beats 1/N in any window. The sample portfolio significantly trails 1/N with 60- and 120-month windows, and the random forest and MLP do worst. Mean shrinkage + LW comes closest to 1/N in every window and significantly beats the sample portfolio with a 60-month window. This agrees with the simulation: every window is much shorter than the sample portfolio's crossover. None of the forecasters predicts next month's returns better than the window mean (out-of-sample $R^2 \le 0$ in every window).
+No method significantly beats 1/N in any window. The sample portfolio significantly trails 1/N with 60- and 120-month windows, and the random forest and MLP do worst. Mean shrinkage + LW comes closest to 1/N in every window and significantly beats the sample portfolio with a 60-month window (+0.078). This agrees with the simulation: every window is far shorter than the sample portfolio's crossover. None of the forecasters predicts next month's returns better than the window mean; no out-of-sample $R^2$ is significantly above zero.
 
 ## Running the Code
 
-All code is in [main.ipynb](main.ipynb). Open it in Jupyter or Google Colab and select **Run all**. The notebook installs its packages, downloads the data, runs every experiment and produces every table and figure. No GPU is needed. All random number generators are seeded.
+All code is in [main.ipynb](main.ipynb). It installs its packages, downloads the data, runs every experiment and produces every table and figure. No GPU is needed, and all random number generators are seeded.
 
-The random forest and MLP simulation is by far the slowest part, because it tunes both models by cross-validation in 36,000 simulated histories. It runs on up to 12 CPU cores (`N_JOBS`), so a machine with many cores is much faster than Colab, which has two. Finished chunks are saved to `cache/`, so an interrupted run resumes where it stopped.
+To run it locally:
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows; use source .venv/bin/activate on macOS and Linux
+pip install -r requirements.txt
+```
+
+Then open the notebook, select the `.venv` kernel and run all cells. It also runs in Google Colab without any setup.
+
+The random forest and MLP simulation is by far the slowest part, because it tunes both models by cross-validation in 36,000 simulated histories. The notebook runs on up to 12 CPU cores (`N_JOBS`, about 300 MB of memory each), so a machine with many cores is much faster than Colab, which has two. Finished chunks are saved to `cache/`, so an interrupted run resumes where it stopped.
+
+## Repository Structure
+
+```
+├── main.ipynb          # all code, with saved outputs
+├── requirements.txt    # Python packages
+├── figures/            # figures produced by the notebook
+└── paper/              # final report (LaTeX source and PDF)
+```
 
 ## References
 
